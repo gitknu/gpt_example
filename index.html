@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tiktoken Tokenizer Animation (Optimized)</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol";
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            margin: 2rem;
+            background-color: #f7f7f7;
+            color: #333;
+        }
+        #container {
+            width: 90%;
+            max-width: 900px;
+            background-color: #fff;
+            padding: 2rem;
+            border-radius: 8px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        }
+        h1, h3 {
+            text-align: center;
+        }
+        #text-display {
+            border: 1px solid #ccc;
+            padding: 1em;
+            margin-bottom: 1.5em;
+            font-size: 1.2em;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            min-height: 50px;
+            align-items: center;
+            line-height: 1.6;
+        }
+        .token {
+            background-color: #e0e0e0;
+            padding: 6px 12px;
+            border-radius: 5px;
+            transition: all 0.3s ease-in-out;
+            white-space: pre-wrap; /* Show spaces correctly */
+        }
+        .highlight {
+            background-color: #ffdddd; /* Reddish for highlighting the pair to be merged */
+            transform: scale(1.1);
+            box-shadow: 0 0 10px rgba(255,0,0,0.3);
+        }
+        .merged {
+            background-color: #ddffdd; /* Greenish after merge */
+            transform: scale(1.05);
+            animation: fadeIn 0.5s;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+        #controls {
+            margin-bottom: 1.5em;
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            justify-content: center;
+        }
+        #text-input {
+            padding: 8px;
+            font-size: 1em;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            flex-grow: 1;
+        }
+        #start-btn {
+            padding: 8px 16px;
+            font-size: 1em;
+            background-color: #007bff;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+        #start-btn:disabled {
+            background-color: #aaa;
+            cursor: not-allowed;
+        }
+        #log {
+            border: 1px solid #ccc;
+            padding: 1em;
+            height: 200px;
+            overflow-y: scroll;
+            background-color: #fdfdfd;
+            font-family: monospace;
+            font-size: 0.9em;
+        }
+        #final-tokens {
+            margin-top: 1em;
+            padding: 1em;
+            background-color: #f0f0f0;
+            border: 1px dashed #ccc;
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body>
+    <div id="container">
+        <h1>Tiktoken (GPT-2) Tokenizer Animation</h1>
+        <div id="controls">
+            <input type="text" id="text-input" value="hello world tokenizer" placeholder="Enter text to tokenize...">
+            <button id="start-btn">Animate Tokenization</button>
+        </div>
+        <h3>Animation Steps</h3>
+        <div id="text-display"></div>
+        <h3>Log</h3>
+        <div id="log"></div>
+        <h3>Final Tokens (for Verification)</h3>
+        <div id="final-tokens"></div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/js-tiktoken@1.0.10/dist/web/js-tiktoken.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const textInput = document.getElementById('text-input');
+            const startBtn = document.getElementById('start-btn');
+            const textDisplay = document.getElementById('text-display');
+            const logDiv = document.getElementById('log');
+            const finalTokensDiv = document.getElementById('final-tokens');
+
+            let mergeRanks = new Map();
+
+            // --- OPTIMIZED DATA ---
+            // The BPE merge rules are now a single, space-separated string for smaller file size.
+            const bpe_data = "e n e r o n t h e s i n a r a t i s o u o r a n e d i t e l l y e t i o e c a l s e o l i l i c e a c e a c l e a s o m e r e o a d u r e m o t u s h e t o i n i a r e e n s t o f a v e p i d c o a m o c c h e v a p i v i f e b u n u t e g e f o d u l a g s i o p e x a f e w u b i g u c i m i b o b o g s o o z o v o h l o o k o j k e a y u p a j o w a z e j u g e k u j i j e q i k u k u q c k i z o q i q u z a q a k f t g h g n k n p h p s w h w r s h s l s m s n s c s k s p s t s w c l b l f l g l p l b r c r d r f r g r p r t r d w q u b e b o c a c o d a d e d i d o f a f e f o g a g o h a h i h o j u k a k i l a l i l o m a m e m i m o n e n o p a p e p o r a r i r o s a s u t a t i t u v e v i v o y o y s z a z o e ss i sh e ch a th a wh a ph o gn o kn o wr o ps e ff e ll a ck u ff u ll i ck o ck eigh tion ing igh est ent ond ou al er le ed ly om on en es an ou ar ur or st in is it el il ic iv id if ac ad ag al am an ap as at av eb ec ed ef eg el em en ep es et ev ex ib ic id if ig il im in ip is it iv ob oc od of og ol om on op or ot ov ub uc ud uf ug ul um un up ur us ut th is th at th e th er th an th en th ey th em th es th ou th re th ro h a h i h o w a w e w i w o wh a wh er wh en wh ich wh o wh y er e er ed er s en t en ce en d en s es t es s ed on t on e on s ou t ou r ou gh ou ld or e or s al l al d al ly al s ar e ar d ar t ar y ur e ur n le ss le t le d ly ing ing s tion s ight ight s igh t ent s ond s st a st e st o st s s t s e s a s o r e r a r o l l l a l o c c c a c o n t n a n d n e n o m e m o d e d o t a t e t i t o b l b e p r p o p a f l f a f o g r g o g a c l c a c o s p s t s c s l s m s n s w s h ch a ch e ch o sh e sh o sh r th r th w th e ph on ph ot kn ow kn ee gn ed gn ing wr ite wr ote ps y sc h sc r str spl spr squ scr sch ght ghty ghten thl thr ckl cked ckle ck ing ll y ll s ff s ffl ss es ss ing ed ly ed ness ing ly le ss le ness le st er s er ly er y er r er th en t en ce en d en s es t es s tion al tion ed tion s al ism al ist al ity al ly ar ism ar ist ar ity ar y ur ism ur ist ur ity ur e or ism or ist or ity or y om et om ic om ni on al on ous on ic on ish on ment on s ou s ou sly ou sness el y el l el m el f em ent em ism em ist em ic en t en ce en d en s es t es s et ic et y et s ev er ex ist ex pl ex tr il l il y im p im age im ent im ism im ist im ic in g in to in al in ous in ic in ish in ment in s is m is t is h is tic is ts it y it s iv e iv ely iv eness Ġh e Ġt o Ġi n Ġa Ġo f Ġth at Ġi s Ġw as Ġf or Ġh ave Ġb e Ġy ou Ġth is Ġs Ġh i Ġw ith Ġar e Ġb ut Ġn ot Ġon Ġd Ġfr om Ġth ey Ġw Ġs a Ġh ad Ġby Ġc Ġa n Ġp Ġw er e Ġt Ġth eir Ġm Ġl Ġsh e Ġh er Ġu s Ġb een Ġr Ġa t Ġd o Ġwh o Ġi f Ġm e Ġwh at Ġw ould Ġab out Ġs o Ġg Ġc an Ġth em Ġu p Ġy our Ġj Ġk Ġv Ġz Ġall Ġwh en Ġin to Ġn o Ġs aid Ġj ust Ġd own Ġb ack Ġl ike Ġon e Ġc ould Ġth an Ġp eople Ġm an Ġout Ġt im Ġn ow Ġd id Ġg et Ġm ore Ġh ow Ġth ese Ġf Ġth r Ġsom e Ġo Ġov er Ġw ay Ġev en Ġf irst Ġb ecause Ġany Ġm ad Ġth rought Ġq Ġx Ġthrough Ġgo Ġag ain Ġc om Ġm r Ġy ears Ġbef ore Ġl ong Ġm ay Ġl ittle Ġv ery Ġk new Ġm u Ġt oo Ġwh ere Ġd ay Ġc am Ġsh ould Ġeach Ġoth er Ġm ade Ġn ew Ġh im Ġp art Ġs ee Ġt old Ġg reat Ġcom pany Ġs tate Ġnev er Ġbec om Ġgo ing Ġwh ile Ġf ace Ġal so Ġam ong Ġth ough Ġp laces Ġwork Ġl ife Ġh and Ġag ainst Ġl ast Ġf ound Ġp ub Ġs chool Ġh ome Ġus ed Ġund er Ġw ord Ġp ower Ġb oth Ġg overnment Ġs ince Ġc ase Ġs ystem Ġth ree Ġp ol Ġnumb er Ġp er Ġb usiness Ġres ults Ġt hroughout Ġp rogram Ġnat ion Ġch ang Ġal ways Ġnight Ġamer ican Ġthought Ġs erv Ġb ook Ġw ater Ġc ountry Ġinf ormation Ġqu estion Ġdev elopment Ġh ead Ġp oint Ġchild Ġf act Ġst ud Ġl ev Ġprov id Ġh istory Ġp arty Ġf amily Ġev ery Ġres earch Ġmonth Ġb ody Ġrep ort Ġl aw Ġus ers Ġc ity Ġmemb ers Ġst ate Ġfath er Ġc enter Ġpres ident Ġed ucation Ġt eam Ġmoth er Ġf orce Ġab le Ġk ind Ġth ousand Ġh ouse Ġcon trol Ġm us Ġt od ay Ġmarket Ġb as Ġfin ancial Ġoff ice Ġexp erience Ġc ommunity Ġd at Ġs tudy Ġb uilding Ġrol e Ġd ec Ġf ield Ġh ealth Ġp rocess Ġt est Ġb ecame Ġm anagement Ġc ouncil Ġart Ġd ifferent Ġs oc Ġev ent Ġrad io Ġun ited Ġd ire Ġcent Ġsoc ial Ġcomm un Ġsupp ort Ġop er Ġd ate Ġl evel Ġint erest Ġp eace Ġob j Ġv iew Ġd ecision Ġb oard Ġmed ia Ġtax Ġd eath Ġprod uction Ġreg ion Ġp roject Ġtrad e Ġrel ations Ġag reement Ġassoc iation Ġpol icy Ġn ational Ġun iversity Ġch urch Ġc ourt Ġl and Ġw ar Ġind ustry ĠEuro pean Ġpos ition Ġact Ġord er Ġb asis Ġgov Ġsect ion Ġrel igion Ġd epartment Ġcent ury Ġauth or Ġtrain ing Ġhosp ital Ġprop erty Ġsc ience Ġlib rary Ġd isease Ġpres s Ġop inion Ġd efense Ġcomm ission Ġd istrict Ġser ies Ġlang uage Ġpop ulation Ġenv ironment Ġcol lege Ġt heory Ġmar riage Ġd egree Ġcong ress Ġciv il Ġcam paign Ġjourn al Ġclub Ġfarm Ġd ebate Ġchar acter Ġrad iation Ġd eb Ġelect ion Ġv olume Ġun ion Ġd ram Ġnov el Ġcom mittee Ġsuic ide Ġcap ital Ġv iolence Ġcorp oration Ġeng ineering Ġd octrine Ġd emocracy Ġpsych ology Ġcolon Ġath lete Ġminister Ġsymph ony Ġd iabetes Ġtobac co Ġpsych iatry Ġalg ebra Ġsculpture Ġv eteran Ġ챔피언 Ġcos mology Ġther apy Ġcong regation Ġfasc ism Ġmult itude Ġgastro enterology Ġpaleontology Ġcardi ology Ġencycl opedia Ġepidemi ology Ġimm unology Ġneurology Ġobstet rics Ġpharmac ology Ġendocrin ology Ġcytoskeleton Ġnephrology Ġotorhinolaryngology";
+
+            function loadMergeRules() {
+                log('Loading embedded BPE merge rules...');
+                startBtn.disabled = true;
+                try {
+                    // UPDATED: Parse the single-line, space-separated string
+                    const parts = bpe_data.split(' ');
+                    
+                    // Iterate through the flat list, taking two items at a time
+                    for (let i = 0; i < parts.length; i += 2) {
+                         if (parts[i] && parts[i+1]) {
+                            const p1 = parts[i];
+                            const p2 = parts[i+1];
+                            const rank = i / 2; // The rank is its position in the list
+                            mergeRanks.set(`${p1},${p2}`, rank);
+                         }
+                    }
+                    
+                    log(`Merge rules loaded successfully (${mergeRanks.size} rules).`);
+                    startBtn.disabled = false;
+                } catch (error) {
+                    log('FATAL: Failed to parse embedded merge rules: ' + error);
+                    startBtn.textContent = 'Error Loading';
+                }
+            }
+
+            function log(message) {
+                logDiv.innerHTML += `<div>${message}</div>`;
+                logDiv.scrollTop = logDiv.scrollHeight;
+            }
+
+            function renderTokens(tokens, highlightIndices = [], mergedIndex = -1) {
+                textDisplay.innerHTML = '';
+                tokens.forEach((token, i) => {
+                    const tokenEl = document.createElement('span');
+                    tokenEl.className = 'token';
+                    // Visualize special characters for clarity
+                    const displayToken = token.replace(/Ġ/g, ' ').replace(/Ċ/g, '\n');
+                    tokenEl.textContent = displayToken;
+                    tokenEl.title = `Raw: ${token}`; // Show raw token on hover
+
+                    if (highlightIndices.includes(i)) {
+                        tokenEl.classList.add('highlight');
+                    }
+                    if (i === mergedIndex) {
+                        tokenEl.classList.add('merged');
+                    }
+                    textDisplay.appendChild(tokenEl);
+                });
+            }
+
+            function getPairs(tokens) {
+                const pairs = new Map();
+                for (let i = 0; i < tokens.length - 1; i++) {
+                    const pairKey = `${tokens[i]},${tokens[i+1]}`;
+                    if (!pairs.has(pairKey)) {
+                        pairs.set(pairKey, []);
+                    }
+                    pairs.get(pairKey).push(i);
+                }
+                return pairs;
+            }
+
+            async function animateTokenization() {
+                const text = textInput.value;
+                if (!text || startBtn.disabled) return;
+
+                startBtn.disabled = true;
+                logDiv.innerHTML = '';
+                log(`--- Starting tokenization for: "${text}" ---`);
+
+                try {
+                    const enc = await js_tiktoken.getEncoding("gpt2");
+                    const encoded = enc.encode(text);
+                    const decodedTokens = encoded.map(token => enc.decode([token]).replace(/ /g, 'Ġ').replace(/\n/g, 'Ċ'));
+                    finalTokensDiv.textContent = `Verification using js-tiktoken: ${JSON.stringify(decodedTokens)}`;
+                } catch (e) {
+                     finalTokensDiv.textContent = 'Error verifying with js-tiktoken.';
+                }
+
+                let tokens = Array.from(text);
+                renderTokens(tokens);
+                log('Initial state: Text split into characters.');
+                await new Promise(resolve => setTimeout(resolve, 800));
+
+                while (true) {
+                    let bestMerge = { rank: Infinity, index: -1, pairKey: '' };
+
+                    const currentPairs = getPairs(tokens);
+                    for (const [pairKey] of currentPairs.entries()) {
+                         if (mergeRanks.has(pairKey)) {
+                            const rank = mergeRanks.get(pairKey);
+                            if (rank < bestMerge.rank) {
+                                bestMerge = { rank, index: currentPairs.get(pairKey)[0], pairKey };
+                            }
+                        }
+                    }
+
+                    if (bestMerge.rank === Infinity) {
+                        log('No more possible merges found in the dictionary.');
+                        break;
+                    }
+
+                    const [p1, p2] = bestMerge.pairKey.split(',');
+                    log(`Best merge: "${p1.replace(/Ġ/g, ' ')}" + "${p2.replace(/Ġ/g, ' ')}" (Rank: ${bestMerge.rank})`);
+
+                    renderTokens(tokens, [bestMerge.index, bestMerge.index + 1]);
+                    await new Promise(resolve => setTimeout(resolve, 800));
+
+                    tokens.splice(bestMerge.index, 2, p1 + p2);
+
+                    renderTokens(tokens, [], bestMerge.index);
+                    await new Promise(resolve => setTimeout(resolve, 500));
+                }
+                const finalDisplayTokens = tokens.map(t => t.replace(/Ġ/g, ' ').replace(/\n/g, 'Ċ'));
+                log(`--- Tokenization complete. Final tokens: ${JSON.stringify(finalDisplayTokens)} ---`);
+                startBtn.disabled = false;
+            }
+
+            startBtn.addEventListener('click', animateTokenization);
+            loadMergeRules();
+        });
+    </script>
+</body>
+</html>
